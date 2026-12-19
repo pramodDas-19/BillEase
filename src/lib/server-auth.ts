@@ -1,5 +1,5 @@
 // ============================================================================
-// BILLEASE SAAS — SERVER AUTH & TENANT RESOLUTION HELPER
+// BILLEASE SAAS — SERVER AUTH & TENANT RESOLUTION HELPER (FAIL-CLOSED)
 // Securely verifies caller session and resolves authenticated tenant_id + role
 // ============================================================================
 
@@ -71,83 +71,76 @@ export async function resolveAuthenticatedTenant(
       user = ssrUser;
     }
 
-    if (user) {
-      // 1. Check server-set app_metadata (never read user_metadata for tenant_id)
-      let tenantId: string | undefined = user.app_metadata?.tenant_id;
-      let resolvedRole: Role | null = null;
-      let isActiveMember = true;
+    // Fail-closed: unauthenticated requests never receive a tenant or owner session
+    if (!user) {
+      return null;
+    }
 
-      // 2. Always verify live membership & role from tenant_members when admin client is available
-      if (admin) {
-        const memberQuery = tenantId
-          ? admin
-              .from("tenant_members")
-              .select("tenant_id, role, is_active")
-              .eq("user_id", user.id)
-              .eq("tenant_id", tenantId)
-              .maybeSingle()
-          : admin
-              .from("tenant_members")
-              .select("tenant_id, role, is_active")
-              .eq("user_id", user.id)
-              .eq("is_active", true)
-              .maybeSingle();
-
-        const { data: member } = await memberQuery;
-        if (member) {
-          tenantId = member.tenant_id;
-          resolvedRole = normalizeRole(member.role);
-          isActiveMember = member.is_active === true;
-        } else if (!tenantId && user.email) {
-          // Legacy owner fallback only if tenant_members not yet backfilled
-          const { data: tenant } = await admin
-            .from("tenants")
-            .select("id")
-            .eq("email", user.email)
-            .maybeSingle();
-
-          if (tenant?.id) {
-            tenantId = tenant.id;
-            resolvedRole = "owner";
-          }
-        }
-      }
-
-      // 3. Super-admin impersonation header check
-      const headerTenant = request.headers.get("x-tenant-id");
-      if (headerTenant && user.app_metadata?.role === "admin") {
-        tenantId = headerTenant;
-        resolvedRole = "owner";
-      }
-
-      if (!tenantId) {
-        tenantId = `tenant-${user.id.slice(0, 8)}`;
-      }
-
-      if (!resolvedRole && isActiveMember) {
-        // Fallback if tenant_members table has not been migrated yet
-        resolvedRole = normalizeRole(user.app_metadata?.role) || "owner";
-      }
-
+    // 2. Super-admin impersonation header check (only if server-verified admin in app_metadata)
+    const headerTenant = request.headers.get("x-tenant-id");
+    if (headerTenant && user.app_metadata?.role === "admin") {
       return {
         userId: user.id,
         email: user.email || null,
-        tenantId,
-        role: isActiveMember ? resolvedRole : null,
-        isActiveMember,
+        tenantId: headerTenant,
+        role: "owner",
+        isActiveMember: true,
         isAuthenticated: true,
       };
     }
 
-    // Unauthenticated request fallback (e.g. demo tenant or local development)
-    const demoTenant = request.headers.get("x-tenant-id") || "tenant-royal-events";
+    // 3. Resolve tenant_id from server-set app_metadata ONLY (never user_metadata)
+    let tenantId: string | undefined = user.app_metadata?.tenant_id;
+    let resolvedRole: Role | null = null;
+    let isActiveMember = false;
+
+    if (admin) {
+      const memberQuery = tenantId
+        ? admin
+            .from("tenant_members")
+            .select("tenant_id, role, is_active")
+            .eq("user_id", user.id)
+            .eq("tenant_id", tenantId)
+            .maybeSingle()
+        : admin
+            .from("tenant_members")
+            .select("tenant_id, role, is_active")
+            .eq("user_id", user.id)
+            .eq("is_active", true)
+            .maybeSingle();
+
+      const { data: member } = await memberQuery;
+      if (member) {
+        tenantId = member.tenant_id;
+        resolvedRole = normalizeRole(member.role);
+        isActiveMember = member.is_active === true;
+      } else if (!tenantId && user.email) {
+        // Legacy owner fallback ONLY when user has no tenant_id and matches tenants.email
+        const { data: tenant } = await admin
+          .from("tenants")
+          .select("id")
+          .eq("email", user.email)
+          .maybeSingle();
+
+        if (tenant?.id) {
+          tenantId = tenant.id;
+          resolvedRole = "owner";
+          isActiveMember = true;
+        }
+      }
+    }
+
+    if (!tenantId) {
+      return null;
+    }
+
     return {
-      userId: null,
-      email: null,
-      tenantId: demoTenant,
-      role: "owner",
-      isActiveMember: true,
-      isAuthenticated: false,
+      userId: user.id,
+      email: user.email || null,
+      tenantId,
+      role: isActiveMember ? resolvedRole : null,
+      isActiveMember,
+      isAuthenticated: true,
     };
   } catch (err) {
     console.warn("[ServerAuth] Error resolving tenant session:", err);
@@ -180,7 +173,7 @@ export async function requirePermission(
     return {
       ok: false,
       response: NextResponse.json(
-        { error: "Your account has been deactivated by the workspace owner." },
+        { error: "Your account has been deactivated or has no active workspace membership." },
         { status: 403 }
       ),
     };

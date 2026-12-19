@@ -30,12 +30,12 @@ export async function POST(request: NextRequest) {
 
     const tenantId = auth.session.tenantId;
 
-    // 1. Check if email is already an active or inactive member in this tenant
+    // 1. Check if email is already a member in this tenant (exact match, no ilike wildcard)
     const { data: existingMember } = await admin
       .from("tenant_members")
       .select("id, is_active")
       .eq("tenant_id", tenantId)
-      .ilike("email", email)
+      .eq("email", email)
       .maybeSingle();
 
     if (existingMember) {

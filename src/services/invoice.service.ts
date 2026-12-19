@@ -691,6 +691,12 @@ export const InvoiceService = {
         }
       }
 
+      // Reconcile stock delta if invoice is issued or cancelled
+      try {
+        await supabase.rpc("sync_invoice_stock", { p_invoice_id: id });
+        DataCache.invalidate("services");
+      } catch {}
+
       DataCache.invalidate("invoices");
       DataCache.invalidate(`invoice:${id}`);
 
@@ -739,6 +745,11 @@ export const InvoiceService = {
   async deleteInvoice(id: string): Promise<boolean> {
     try {
       const { data: inv } = await supabase.from("invoices").select("client_id").eq("id", id).maybeSingle();
+      // Restore stock before removing invoice items (in case trigger is not yet deployed)
+      try {
+        await supabase.rpc("reverse_invoice_stock", { p_invoice_id: id });
+        DataCache.invalidate("services");
+      } catch {}
       await supabase.from("payments").delete().eq("invoice_id", id);
       await supabase.from("invoice_items").delete().eq("invoice_id", id);
       const { error } = await supabase.from("invoices").delete().eq("id", id);

@@ -63,7 +63,27 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // 3. Idempotency Check: if tenant_id is already in app_metadata, verify db record exists
+    // 3. Idempotency Check: check existing membership first so legacy/staff users never get a duplicate tenant
+    const { data: existingMembership } = await supabaseAdmin
+      .from("tenant_members")
+      .select("tenant_id")
+      .eq("user_id", user.id)
+      .maybeSingle();
+
+    if (existingMembership?.tenant_id) {
+      await supabaseAdmin.auth.admin.updateUserById(user.id, {
+        app_metadata: {
+          ...user.app_metadata,
+          tenant_id: existingMembership.tenant_id,
+        },
+      });
+      return NextResponse.json({
+        success: true,
+        tenantId: existingMembership.tenant_id,
+        message: "Existing workspace membership restored.",
+      });
+    }
+
     const existingTenantId = user.app_metadata?.tenant_id;
     if (existingTenantId) {
       const { data: existingRow } = await supabaseAdmin
@@ -87,9 +107,10 @@ export async function POST(request: NextRequest) {
     const ownerName = (body.ownerName || user.user_metadata?.owner_name || user.email?.split("@")[0] || "Business Owner").trim();
     const phone = (body.phone || user.user_metadata?.phone || "").trim();
 
-    // 4. Generate tenant_id SERVER-SIDE ONLY
+    // 4. Generate tenant_id SERVER-SIDE ONLY (use crypto random suffix to prevent collisions)
     const cleanSlug = businessName.toLowerCase().replace(/[^a-z0-9]/g, "-").replace(/-+/g, "-") || "workspace";
-    const tenantId = `tenant-${cleanSlug}-${Date.now().toString().slice(-4)}`;
+    const randomSuffix = crypto.randomUUID().slice(0, 8);
+    const tenantId = `tenant-${cleanSlug}-${randomSuffix}`;
 
     // 5. Create tenant record using service-role
     const { error: tenantInsertErr } = await supabaseAdmin.from("tenants").insert([

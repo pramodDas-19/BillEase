@@ -42,10 +42,12 @@ export async function middleware(request: NextRequest) {
       pathname.startsWith("/dashboard") ||
       pathname.startsWith("/clients") ||
       pathname.startsWith("/services") ||
+      pathname.startsWith("/inventory") ||
       pathname.startsWith("/quotations") ||
       pathname.startsWith("/invoices") ||
       pathname.startsWith("/payments") ||
       pathname.startsWith("/reports") ||
+      pathname.startsWith("/activity") ||
       pathname.startsWith("/settings");
 
     if (isProtectedPath) {

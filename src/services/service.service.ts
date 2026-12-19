@@ -325,11 +325,21 @@ export const CatalogService = {
     }
   },
 
-  // Delete a service from Supabase
+  // Delete a service from Supabase (archives automatically if stock_ledger history exists)
   async deleteService(id: string): Promise<boolean> {
     try {
       const { error } = await supabase.from("services").delete().eq("id", id);
       if (error) {
+        if (error.code === "23503" || error.message?.includes("stock_ledger")) {
+          const { error: archiveErr } = await supabase
+            .from("services")
+            .update({ is_active: false, updated_at: new Date().toISOString() })
+            .eq("id", id);
+          if (!archiveErr) {
+            DataCache.invalidate("services");
+            return true;
+          }
+        }
         console.error("Supabase delete service error:", error);
         return false;
       }

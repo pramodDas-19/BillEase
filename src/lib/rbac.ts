@@ -118,20 +118,25 @@ export function hasLiveInventoryPlan(
   plan?: SubscriptionPlan | string | null,
   status?: SubscriptionStatus | string | null
 ): boolean {
-  if (status === "trial_active" || plan === "trial") return true;
-  return (
-    plan === "ultra_pro_monthly" ||
-    plan === "ultra_pro_annual" ||
-    plan === "enterprise"
-  );
+  if (status === "trial_expired" || status === "cancelled") return false;
+  if (status === "trial_active") return true;
+  if (status === "active") {
+    return (
+      plan === "ultra_pro_monthly" ||
+      plan === "ultra_pro_annual" ||
+      plan === "enterprise"
+    );
+  }
+  return false;
 }
 
 /**
- * Determines whether a sidebar/nav route should be visible to a given role.
- * Note: UI hiding is cosmetic only; real enforcement is in RLS and API routes.
+ * Determines whether a sidebar/nav route should be visible/accessible to a given role.
+ * Fail-closed: null/unknown roles are denied.
  */
 export function isNavHrefAllowed(role: Role | string | null | undefined, href: string): boolean {
-  if (!role || role === "super_admin") return true;
+  if (!role) return false;
+  if (role === "super_admin") return true;
   const normalized = normalizeRole(role);
   if (!normalized) return false;
   if (normalized === "owner") return true;

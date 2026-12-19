@@ -45,7 +45,29 @@ export async function POST(request: NextRequest) {
 
     const tenantId = auth.session.tenantId;
 
-    // Fetch current product scoped to tenant
+    // Primary: Atomic RPC that locks product row, updates stock_quantity, and writes stock_ledger
+    const { data: rpcStock, error: rpcErr } = await admin.rpc("record_stock_movement_svc", {
+      p_tenant_id: tenantId,
+      p_product_id: productId,
+      p_type: movementType,
+      p_qty: signedQty,
+      p_notes: notes,
+      p_actor_id: auth.session.userId,
+    });
+
+    if (!rpcErr && rpcStock !== null && rpcStock !== undefined) {
+      return NextResponse.json({
+        success: true,
+        stockQuantity: Number(rpcStock),
+      });
+    }
+
+    if (rpcErr && !rpcErr.message?.includes("Could not find the function") && !rpcErr.message?.includes("does not exist")) {
+      const status = rpcErr.message?.includes("not found") ? 404 : 500;
+      return NextResponse.json({ error: rpcErr.message }, { status });
+    }
+
+    // Fallback if Migration 03 has not been run yet
     const { data: prod, error: prodErr } = await admin
       .from("products")
       .select("id, stock_quantity")

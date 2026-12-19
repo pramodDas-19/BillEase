@@ -5,6 +5,7 @@ import { Sidebar } from "./sidebar";
 import { Header } from "./header";
 import { MobileBottomBar } from "./mobile-bottom-bar";
 import { TrialNotificationBanner } from "./trial-notification-banner";
+import { RouteGuard } from "./route-guard";
 import { PaywallModal } from "./paywall-modal";
 import { ImpersonationBanner } from "./impersonation-banner";
 import { GlobalAnnouncementBanner } from "./global-announcement-banner";
@@ -60,7 +61,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
             <TrialNotificationBanner />
           </div>
           <main className="flex-1 p-3 sm:p-6 lg:p-8 pb-32 sm:pb-24 lg:pb-8 pb-safe max-w-7xl w-full mx-auto print:p-0 print:m-0 print:max-w-none print:overflow-visible">
-            {children}
+            <RouteGuard>{children}</RouteGuard>
             {/* Dedicated mobile bottom safety spacer so cards/action-buttons never clip under bottom bars */}
             <div className="h-28 pb-safe lg:hidden pointer-events-none print:hidden" aria-hidden="true" />
           </main>

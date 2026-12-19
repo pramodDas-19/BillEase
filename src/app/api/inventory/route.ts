@@ -106,14 +106,19 @@ export async function PATCH(request: NextRequest) {
     if (body.locationRack !== undefined) updates.location_rack = String(body.locationRack).trim() || null;
     if (body.unit !== undefined) updates.unit = String(body.unit).trim() || "PCS";
 
-    const { error: prodErr } = await admin
+    const { data: updatedProduct, error: prodErr } = await admin
       .from("products")
       .update(updates)
       .eq("id", productId)
-      .eq("tenant_id", tenantId);
+      .eq("tenant_id", tenantId)
+      .select("id")
+      .maybeSingle();
 
     if (prodErr) {
       return NextResponse.json({ error: prodErr.message }, { status: 500 });
+    }
+    if (!updatedProduct) {
+      return NextResponse.json({ error: "Product not found in workspace" }, { status: 404 });
     }
 
     if (body.costPrice !== undefined && canUser(auth.session.role, "costs:view")) {

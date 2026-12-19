@@ -47,7 +47,7 @@ const DEFAULT_USER: User = {
   tenantId: "tenant-royal-events",
   name: "Account Owner",
   email: "owner@example.com",
-  role: "owner",
+  role: "none",
   avatarUrl: undefined,
   createdAt: new Date().toISOString(),
 };
@@ -280,7 +280,11 @@ export function TenantProvider({ children }: { children: ReactNode }) {
         !isImpersonating &&
         email.toLowerCase() === "admin@billease.com";
 
-      let resolvedRole: User["role"] = isSuperAdmin ? "super_admin" : "owner";
+      let resolvedRole: User["role"] = isSuperAdmin
+        ? "super_admin"
+        : isImpersonating
+        ? "owner"
+        : "none";
       let resolvedUserName = isSuperAdmin ? "Pramod" : ownerName;
       let resolvedUserEmail = isSuperAdmin ? "admin@billease.com" : email;
 
@@ -295,14 +299,28 @@ export function TenantProvider({ children }: { children: ReactNode }) {
 
           if (memberRow) {
             if (memberRow.is_active === false) {
-              console.warn("[TenantContext] Member is deactivated.");
+              resolvedRole = "none";
+            } else if (memberRow.role) {
+              resolvedRole = memberRow.role as User["role"];
             }
-            if (memberRow.role) resolvedRole = memberRow.role as User["role"];
             if (memberRow.display_name) resolvedUserName = memberRow.display_name;
             if (memberRow.email) resolvedUserEmail = memberRow.email;
+          } else if (
+            tenantRow?.email &&
+            authUser.email &&
+            tenantRow.email.toLowerCase() === authUser.email.toLowerCase()
+          ) {
+            // Legacy owner fallback before backfill
+            resolvedRole = "owner";
           }
         } catch {
-          // Non-fatal if tenant_members migration has not been applied yet
+          if (
+            tenantRow?.email &&
+            authUser.email &&
+            tenantRow.email.toLowerCase() === authUser.email.toLowerCase()
+          ) {
+            resolvedRole = "owner";
+          }
         }
       }
 

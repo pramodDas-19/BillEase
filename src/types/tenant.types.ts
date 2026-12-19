@@ -138,7 +138,7 @@ export interface User {
   tenantId: string; // Every user belongs to an isolated tenant
   email: string;
   name: string;
-  role: TenantRole | "admin" | "member" | "super_admin";
+  role: TenantRole | "admin" | "member" | "super_admin" | "none";
   avatarUrl?: string;
   createdAt: string;
 }

@@ -52,7 +52,7 @@ export async function GET(request: NextRequest) {
 
     const resolveActor = (userId: string | null | undefined) => {
       if (!userId) {
-        return { actorId: null, actorName: ownerFallbackName, actorRole: "owner" };
+        return { actorId: null, actorName: "System / Legacy", actorRole: "system" };
       }
       const found = actorMap.get(userId);
       if (found) {
@@ -99,6 +99,12 @@ export async function GET(request: NextRequest) {
           .select("id, name, unit")
           .eq("tenant_id", tenantId),
       ]);
+
+    if (invoicesRes.error || quotationsRes.error || paymentsRes.error || clientsRes.error) {
+      const firstErr =
+        invoicesRes.error || quotationsRes.error || paymentsRes.error || clientsRes.error;
+      return NextResponse.json({ error: firstErr?.message || "Failed to load activity" }, { status: 500 });
+    }
 
     const productMap = new Map<string, { name: string; unit: string }>();
     for (const p of productsRes.data || []) {

@@ -128,22 +128,20 @@ export async function POST(request: NextRequest) {
 
     // Inline 1-step staff account creation using the verified invite token
     if (!user && mode === "signup") {
-      if (password.length < 6) {
+      if (password.length < 8) {
         return NextResponse.json(
-          { error: "Password must be at least 6 characters." },
+          { error: "Password must be at least 8 characters." },
           { status: 400 }
         );
       }
 
+      // Do NOT set app_metadata.tenant_id here; only assign tenant_id AFTER seat check & membership insert succeed!
       const { data: created, error: createErr } = await admin.auth.admin.createUser({
         email: invite.email.toLowerCase(),
         password,
         email_confirm: true,
         user_metadata: {
           owner_name: invite.display_name || invite.email.split("@")[0],
-        },
-        app_metadata: {
-          tenant_id: invite.tenant_id,
         },
       });
 

@@ -50,6 +50,8 @@ export async function GET(request: NextRequest) {
     const activeCount = (members || []).filter((m) => m.is_active).length;
     const pendingCount = (invites || []).length;
 
+    const isOwner = session.role === "owner";
+
     return NextResponse.json({
       success: true,
       members: (members || []).map((m) => ({
@@ -58,8 +60,8 @@ export async function GET(request: NextRequest) {
         userId: m.user_id,
         role: m.role,
         displayName: m.display_name,
-        email: m.email,
-        phone: m.phone,
+        email: isOwner || m.user_id === session.userId ? m.email : "",
+        phone: isOwner || m.user_id === session.userId ? m.phone : undefined,
         isActive: m.is_active,
         invitedBy: m.invited_by,
         createdAt: m.created_at,
