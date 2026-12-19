@@ -20,7 +20,19 @@ export function TrialNotificationBanner() {
     downgradeToFree,
   } = useTrial();
 
-  const [dismissedLocally, setDismissedLocally] = useState(false);
+  const [dismissedLocally, setDismissedLocally] = useState(() => {
+    if (typeof window !== "undefined") {
+      return sessionStorage.getItem("billease_trial_banner_dismissed") === "1";
+    }
+    return false;
+  });
+
+  const handleDismissForSession = () => {
+    setDismissedLocally(true);
+    if (typeof window !== "undefined") {
+      sessionStorage.setItem("billease_trial_banner_dismissed", "1");
+    }
+  };
 
   // Staff members cannot manage billing/subscriptions; hide upgrade banners for them
   if (!canManageBilling) {
@@ -78,6 +90,15 @@ export function TrialNotificationBanner() {
               <span>Choose a plan</span>
               <ArrowRight className="h-3.5 w-3.5" />
             </Link>
+            <button
+              type="button"
+              onClick={handleDismissForSession}
+              aria-label="Dismiss banner"
+              title="Dismiss for this session"
+              className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-amber-100/70 transition-colors cursor-pointer"
+            >
+              <X className="h-4 w-4" />
+            </button>
 
             <button
               onClick={() => {
@@ -166,6 +187,15 @@ export function TrialNotificationBanner() {
               <span>Choose a plan</span>
               <ArrowRight className="h-3.5 w-3.5" />
             </Link>
+            <button
+              type="button"
+              onClick={handleDismissForSession}
+              aria-label="Dismiss banner"
+              title="Dismiss for this session"
+              className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-amber-100/70 transition-colors cursor-pointer"
+            >
+              <X className="h-4 w-4" />
+            </button>
           </div>
         </div>
       </div>
@@ -199,9 +229,18 @@ export function TrialNotificationBanner() {
             </Link>
             <button
               onClick={downgradeToFree}
-              className="text-[11px] font-semibold text-slate-500 hover:text-slate-800 hover:underline px-2 py-1"
+              className="text-[11px] font-semibold text-slate-500 hover:text-slate-800 hover:underline px-2 py-1 cursor-pointer"
             >
               Continue with Free Tier
+            </button>
+            <button
+              type="button"
+              onClick={handleDismissForSession}
+              aria-label="Dismiss banner"
+              title="Dismiss for this session"
+              className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-rose-100/70 transition-colors cursor-pointer"
+            >
+              <X className="h-4 w-4" />
             </button>
           </div>
         </div>
