@@ -92,6 +92,22 @@ export class AuthService {
   }
 
   /**
+   * Returns the authenticated Supabase user ID (auth.uid()) if available, for created_by tracking.
+   */
+  static async getActiveUserId(): Promise<string | null> {
+    try {
+      const { data: sessionData } = await supabase.auth.getSession();
+      if (sessionData?.session?.user?.id) {
+        return sessionData.session.user.id;
+      }
+      const { data: userData } = await supabase.auth.getUser();
+      return userData?.user?.id || null;
+    } catch {
+      return null;
+    }
+  }
+
+  /**
    * Signs in a user using Email & Password.
    */
   static async signIn(email: string, password: string): Promise<{ session: any; user: any }> {

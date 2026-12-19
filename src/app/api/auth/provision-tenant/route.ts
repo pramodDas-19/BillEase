@@ -123,6 +123,26 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    // 5b. Create owner row in tenant_members (non-fatal if migration hasn't run yet, but standard in Phase 0+)
+    try {
+      await supabaseAdmin.from("tenant_members").upsert(
+        [
+          {
+            tenant_id: tenantId,
+            user_id: user.id,
+            role: "owner",
+            display_name: ownerName,
+            email: (user.email || "").toLowerCase(),
+            phone: phone || null,
+            is_active: true,
+          },
+        ],
+        { onConflict: "user_id" }
+      );
+    } catch (memberErr) {
+      console.warn("Could not insert owner into tenant_members:", memberErr);
+    }
+
     // 6. Write tenant_id to app_metadata using Admin API (tamper-proof, server-only)
     const { error: updateAdminErr } = await supabaseAdmin.auth.admin.updateUserById(
       user.id,

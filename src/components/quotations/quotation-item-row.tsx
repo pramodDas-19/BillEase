@@ -79,7 +79,15 @@ export function QuotationItemRow({
       }
     };
     document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
+    const matchedCatalogItem = catalog.find(
+    (s) => (item.productId && s.id === item.productId) || (searchFilter && s.name.toLowerCase().trim() === searchFilter)
+  );
+  const isTrackedStock = Boolean(matchedCatalogItem?.trackInventory);
+  const availableStock = matchedCatalogItem?.stockQuantity ?? 0;
+  const requestedQty = item.quantity ?? 0;
+  const isBackorder = isTrackedStock && requestedQty > availableStock;
+
+  return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
   // Filter catalog items by current description input
@@ -128,6 +136,7 @@ export function QuotationItemRow({
     const gstRate = service.gstRate !== undefined ? service.gstRate : (service.defaultTaxRate !== undefined ? service.defaultTaxRate : 18);
 
     onUpdate(item.id, {
+      productId: service.id,
       description: service.name,
       rate: rate > 0 ? rate : undefined,
       unit: unit || undefined,
@@ -251,6 +260,14 @@ export function QuotationItemRow({
     });
   };
 
+  const matchedCatalogItem = catalog.find(
+    (s) => (item.productId && s.id === item.productId) || (searchFilter && s.name.toLowerCase().trim() === searchFilter)
+  );
+  const isTrackedStock = Boolean(matchedCatalogItem?.trackInventory);
+  const availableStock = matchedCatalogItem?.stockQuantity ?? 0;
+  const requestedQty = item.quantity ?? 0;
+  const isBackorder = isTrackedStock && requestedQty > availableStock;
+
   return (
     <div
       className={cn(
@@ -272,6 +289,20 @@ export function QuotationItemRow({
               <label className="text-xs font-bold text-slate-800">
                 Item / Service Description <span className="text-rose-500">*</span>
               </label>
+              {isTrackedStock && (
+                <span
+                  className={cn(
+                    "inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full border",
+                    isBackorder
+                      ? "bg-amber-50 text-amber-800 border-amber-200"
+                      : "bg-emerald-50 text-emerald-700 border-emerald-200"
+                  )}
+                >
+                  {isBackorder
+                    ? `Only ${availableStock} ${matchedCatalogItem?.unit || "PCS"} in stock (backorder)`
+                    : `In stock: ${availableStock} ${matchedCatalogItem?.unit || "PCS"}`}
+                </span>
+              )}
             </div>
 
             <div className="flex items-center gap-1.5 shrink-0">
@@ -367,7 +398,15 @@ export function QuotationItemRow({
                       const rate = srv.rate ?? srv.defaultRate ?? 0;
                       const unit = srv.unit || srv.defaultUnit || "Unit";
                       const gst = srv.gstRate !== undefined ? srv.gstRate : (srv.defaultTaxRate !== undefined ? srv.defaultTaxRate : 18);
-                      return (
+                      const matchedCatalogItem = catalog.find(
+    (s) => (item.productId && s.id === item.productId) || (searchFilter && s.name.toLowerCase().trim() === searchFilter)
+  );
+  const isTrackedStock = Boolean(matchedCatalogItem?.trackInventory);
+  const availableStock = matchedCatalogItem?.stockQuantity ?? 0;
+  const requestedQty = item.quantity ?? 0;
+  const isBackorder = isTrackedStock && requestedQty > availableStock;
+
+  return (
                         <button
                           key={srv.id}
                           type="button"

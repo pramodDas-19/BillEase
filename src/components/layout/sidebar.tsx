@@ -7,6 +7,7 @@ import { DASHBOARD_NAV_CONFIG } from "@/config/nav.config";
 import { cn } from "@/lib/utils";
 import { useLayoutState } from "./dashboard-shell";
 import { useTenant } from "@/hooks/use-tenant";
+import { canUser, isNavHrefAllowed, ROLE_LABELS, type Role } from "@/lib/rbac";
 import { AuthService } from "@/services/auth.service";
 import { PlanBadge } from "@/components/layout/plan-badge";
 import {
@@ -16,7 +17,9 @@ import {
   CreditCard,
   Users,
   Package,
+  Boxes,
   BarChart3,
+  History,
   Settings,
   ShieldCheck,
   PanelLeftClose,
@@ -36,7 +39,9 @@ const ICON_MAP: Record<string, React.ElementType> = {
   CreditCard,
   Users,
   Package,
+  Boxes,
   BarChart3,
+  History,
   Settings,
   ShieldCheck,
 };
@@ -60,11 +65,25 @@ export function Sidebar() {
   const isLifetime = Boolean(
     isPaid && (currentTenant?.subscription?.isLifetime || currentTenant?.subscription?.plan === "pro_lifetime")
   );
-  const planLabel = isPaid ? (isLifetime ? "Pro Lifetime" : "Pro plan") : "Free plan";
+  const canManageBilling = canUser(currentUser?.role, "settings:billing");
+  const isStaffMember = Boolean(
+    currentUser?.role &&
+      currentUser.role !== "owner" &&
+      currentUser.role !== "super_admin" &&
+      currentUser.role !== "admin"
+  );
+  const planLabel = isStaffMember
+    ? ROLE_LABELS[currentUser?.role as Role] || "Team Member"
+    : isPaid
+    ? isLifetime
+      ? "Pro Lifetime"
+      : "Pro plan"
+    : "Free plan";
 
   const isSuperAdmin =
-    currentUser?.role === "super_admin" ||
-    currentUser?.email?.toLowerCase() === "admin@billease.com";
+    !isStaffMember &&
+    (currentUser?.role === "super_admin" ||
+      currentUser?.email?.toLowerCase() === "admin@billease.com");
 
   const handleSignOut = async () => {
     setIsUserMenuOpen(false);
@@ -86,7 +105,12 @@ export function Sidebar() {
 
   const renderNavItems = (isMobile: boolean = false) => (
     <div className="flex-1 overflow-y-auto px-3 py-4 space-y-6">
-      {DASHBOARD_NAV_CONFIG.map((section, idx) => (
+      {DASHBOARD_NAV_CONFIG.map((section, idx) => {
+        const visibleItems = section.items.filter((item) =>
+          isNavHrefAllowed(currentUser?.role, item.href)
+        );
+        if (visibleItems.length === 0) return null;
+        return (
         <div key={idx} className="space-y-1">
           {section.title && (!isSidebarCollapsed || isMobile) && (
             <h4 className="px-3 text-[10px] font-extrabold uppercase tracking-wider text-slate-400">
@@ -94,7 +118,7 @@ export function Sidebar() {
             </h4>
           )}
           <nav className="space-y-1 pt-0.5">
-            {section.items.map((item) => {
+            {visibleItems.map((item) => {
               const Icon = ICON_MAP[item.iconName] || FileText;
               const isActive =
                 pathname === item.href ||
@@ -149,7 +173,8 @@ export function Sidebar() {
             })}
           </nav>
         </div>
-      ))}
+        );
+      })}
     </div>
   );
 
@@ -299,23 +324,27 @@ export function Sidebar() {
 
                 {/* Actions */}
                 <div className="space-y-0.5 text-xs font-semibold">
-                  <Link
-                    href="/pricing"
-                    onClick={() => setIsUserMenuOpen(false)}
-                    className="flex items-center gap-2 px-2.5 py-1.5 rounded-xl text-emerald-400 hover:bg-slate-800 hover:text-emerald-300 transition-colors"
-                  >
-                    <Sparkles className="h-3.5 w-3.5 text-emerald-400 shrink-0" />
-                    <span className="font-bold">Upgrade plan</span>
-                  </Link>
+                  {canManageBilling && (
+                    <Link
+                      href="/pricing"
+                      onClick={() => setIsUserMenuOpen(false)}
+                      className="flex items-center gap-2 px-2.5 py-1.5 rounded-xl text-emerald-400 hover:bg-slate-800 hover:text-emerald-300 transition-colors"
+                    >
+                      <Sparkles className="h-3.5 w-3.5 text-emerald-400 shrink-0" />
+                      <span className="font-bold">Upgrade plan</span>
+                    </Link>
+                  )}
 
-                  <Link
-                    href="/settings"
-                    onClick={() => setIsUserMenuOpen(false)}
-                    className="flex items-center gap-2 px-2.5 py-1.5 rounded-xl text-slate-200 hover:bg-slate-800 hover:text-white transition-colors"
-                  >
-                    <Settings className="h-3.5 w-3.5 text-slate-400 shrink-0" />
-                    <span>Settings</span>
-                  </Link>
+                  {canManageBilling && (
+                    <Link
+                      href="/settings"
+                      onClick={() => setIsUserMenuOpen(false)}
+                      className="flex items-center gap-2 px-2.5 py-1.5 rounded-xl text-slate-200 hover:bg-slate-800 hover:text-white transition-colors"
+                    >
+                      <Settings className="h-3.5 w-3.5 text-slate-400 shrink-0" />
+                      <span>Settings</span>
+                    </Link>
+                  )}
 
                   {isSuperAdmin && (
                     <Link
@@ -463,29 +492,33 @@ export function Sidebar() {
 
                     {/* Actions */}
                     <div className="space-y-0.5 text-xs font-semibold">
-                      <Link
-                        href="/pricing"
-                        onClick={() => {
-                          setIsMobileUserMenuOpen(false);
-                          setIsMobileNavOpen(false);
-                        }}
-                        className="flex items-center gap-2 px-2.5 py-1.5 rounded-xl text-emerald-400 hover:bg-slate-800 hover:text-emerald-300 transition-colors"
-                      >
-                        <Sparkles className="h-3.5 w-3.5 text-emerald-400 shrink-0" />
-                        <span className="font-bold">Upgrade plan</span>
-                      </Link>
+                      {canManageBilling && (
+                        <Link
+                          href="/pricing"
+                          onClick={() => {
+                            setIsMobileUserMenuOpen(false);
+                            setIsMobileNavOpen(false);
+                          }}
+                          className="flex items-center gap-2 px-2.5 py-1.5 rounded-xl text-emerald-400 hover:bg-slate-800 hover:text-emerald-300 transition-colors"
+                        >
+                          <Sparkles className="h-3.5 w-3.5 text-emerald-400 shrink-0" />
+                          <span className="font-bold">Upgrade plan</span>
+                        </Link>
+                      )}
 
-                      <Link
-                        href="/settings"
-                        onClick={() => {
-                          setIsMobileUserMenuOpen(false);
-                          setIsMobileNavOpen(false);
-                        }}
-                        className="flex items-center gap-2 px-2.5 py-1.5 rounded-xl text-slate-200 hover:bg-slate-800 hover:text-white transition-colors"
-                      >
-                        <Settings className="h-3.5 w-3.5 text-slate-400 shrink-0" />
-                        <span>Settings</span>
-                      </Link>
+                      {canManageBilling && (
+                        <Link
+                          href="/settings"
+                          onClick={() => {
+                            setIsMobileUserMenuOpen(false);
+                            setIsMobileNavOpen(false);
+                          }}
+                          className="flex items-center gap-2 px-2.5 py-1.5 rounded-xl text-slate-200 hover:bg-slate-800 hover:text-white transition-colors"
+                        >
+                          <Settings className="h-3.5 w-3.5 text-slate-400 shrink-0" />
+                          <span>Settings</span>
+                        </Link>
+                      )}
 
                       {isSuperAdmin && (
                         <Link

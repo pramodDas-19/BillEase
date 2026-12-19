@@ -30,14 +30,16 @@ import {
   AlertCircle,
   Loader2,
   RotateCcw,
+  Users,
 } from "lucide-react";
+import { TeamSettingsTab } from "@/components/settings/team-settings-tab";
 import { useUnsavedChanges } from "@/hooks/use-unsaved-changes";
 import { UnsavedChangesDialog } from "@/components/ui/unsaved-changes-dialog";
 
 export default function SettingsPage() {
   const { currentTenant, updateFullTenant, isLoading } = useTenant();
   const [activeTab, setActiveTab] = useState<
-    "profile" | "numbering" | "bank" | "tax" | "reminders"
+    "profile" | "numbering" | "bank" | "tax" | "reminders" | "team"
   >("profile");
 
   const [savedSuccess, setSavedSuccess] = useState(false);
@@ -201,7 +203,7 @@ export default function SettingsPage() {
 
       const urlParams = new URLSearchParams(window.location.search);
       const tabParam = urlParams.get("tab") as any;
-      const validTabs = ["profile", "numbering", "bank", "tax", "reminders"];
+      const validTabs = ["profile", "numbering", "bank", "tax", "reminders", "team"];
       if (tabParam && validTabs.includes(tabParam)) {
         setActiveTab(tabParam);
       } else {
@@ -520,6 +522,7 @@ export default function SettingsPage() {
     { id: "bank", label: "Bank & UPI QR Setup", Icon: QrCode },
     { id: "tax", label: "GST & Tax Rules", Icon: FileCheck },
     { id: "reminders", label: "WhatsApp Reminder Template", Icon: Bell },
+    { id: "team", label: "Team & Roles", Icon: Users },
   ];
 
   return (
@@ -657,6 +660,11 @@ export default function SettingsPage() {
 
         {/* Right 2 Cols: Active Setting Configuration Card */}
         <div className="md:col-span-2">
+          {activeTab === "team" ? (
+            <div className="clay-card p-6 sm:p-8">
+              <TeamSettingsTab />
+            </div>
+          ) : (
           <form id="settings-form" onSubmit={handleSave} className="clay-card p-6 sm:p-8 space-y-6">
             {/* TAB 1: Business Profile & Branding */}
             {activeTab === "profile" && (
@@ -1557,6 +1565,7 @@ export default function SettingsPage() {
               </button>
             </div>
           </form>
+          )}
         </div>
       </div>
 

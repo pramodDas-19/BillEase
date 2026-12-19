@@ -3,10 +3,14 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { useTrial } from "@/hooks/use-trial";
+import { useTenant } from "@/hooks/use-tenant";
+import { canUser } from "@/lib/rbac";
 import { Clock, AlertTriangle, Sparkles, X, ChevronRight, ArrowRight } from "lucide-react";
 import { formatCurrency } from "@/lib/utils";
 
 export function TrialNotificationBanner() {
+  const { currentUser } = useTenant();
+  const canManageBilling = canUser(currentUser?.role, "settings:billing");
   const {
     state,
     daysRemaining,
@@ -17,6 +21,11 @@ export function TrialNotificationBanner() {
   } = useTrial();
 
   const [dismissedLocally, setDismissedLocally] = useState(false);
+
+  // Staff members cannot manage billing/subscriptions; hide upgrade banners for them
+  if (!canManageBilling) {
+    return null;
+  }
 
   // Days 1–4: No intrusive banner (passive calm experience per Claude design specs)
   if (state === "TRIAL_ACTIVE_EARLY" || state === "SUBSCRIBED_ACTIVE") {

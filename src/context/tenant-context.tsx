@@ -250,6 +250,8 @@ export function TenantProvider({ children }: { children: ReactNode }) {
           ...(isMatchingReg ? (registeredInfo?.settings || {}) : {}),
           ...(tenantRow?.settings || {}),
           ...(cachedTenantSettings || {}),
+          salesSeeAll: tenantRow?.sales_see_all ?? tenantRow?.settings?.salesSeeAll ?? cachedTenantSettings?.salesSeeAll ?? false,
+          strictInventory: tenantRow?.strict_inventory ?? tenantRow?.settings?.strictInventory ?? cachedTenantSettings?.strictInventory ?? false,
           logoUrl: cachedTenantProfile?.logoUrl || tenantRow?.logo_url || tenantRow?.settings?.logoUrl || (isMatchingReg ? registeredInfo?.logoUrl : undefined),
           signatureUrl: cachedTenantProfile?.signatureUrl || tenantRow?.signature_url || tenantRow?.settings?.signatureUrl || (isMatchingReg ? registeredInfo?.signatureUrl : undefined),
         },
@@ -278,12 +280,38 @@ export function TenantProvider({ children }: { children: ReactNode }) {
         !isImpersonating &&
         email.toLowerCase() === "admin@billease.com";
 
+      let resolvedRole: User["role"] = isSuperAdmin ? "super_admin" : "owner";
+      let resolvedUserName = isSuperAdmin ? "Pramod" : ownerName;
+      let resolvedUserEmail = isSuperAdmin ? "admin@billease.com" : email;
+
+      if (!isImpersonating && !isSuperAdmin && authUser?.id && tenantId) {
+        try {
+          const { data: memberRow } = await supabase
+            .from("tenant_members")
+            .select("role, display_name, email, is_active")
+            .eq("user_id", authUser.id)
+            .eq("tenant_id", tenantId)
+            .maybeSingle();
+
+          if (memberRow) {
+            if (memberRow.is_active === false) {
+              console.warn("[TenantContext] Member is deactivated.");
+            }
+            if (memberRow.role) resolvedRole = memberRow.role as User["role"];
+            if (memberRow.display_name) resolvedUserName = memberRow.display_name;
+            if (memberRow.email) resolvedUserEmail = memberRow.email;
+          }
+        } catch {
+          // Non-fatal if tenant_members migration has not been applied yet
+        }
+      }
+
       const loadedUser: User = {
-        id: isImpersonating ? `user-${tenantId}` : (registeredInfo?.tenantId || "user-active"),
+        id: isImpersonating ? `user-${tenantId}` : (authUser?.id || registeredInfo?.tenantId || "user-active"),
         tenantId: tenantId,
-        name: isSuperAdmin ? "Pramod" : ownerName,
-        email: isSuperAdmin ? "admin@billease.com" : email,
-        role: isSuperAdmin ? "super_admin" : "owner",
+        name: resolvedUserName,
+        email: resolvedUserEmail,
+        role: resolvedRole,
         createdAt: tenantRow?.created_at || new Date().toISOString(),
       };
 

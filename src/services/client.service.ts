@@ -138,10 +138,15 @@ export const ClientService = {
   async createClient(client: Partial<Client>): Promise<Client | null> {
     try {
       const tenantId = client.tenantId || (await AuthService.getActiveTenantId());
+      const createdBy =
+        typeof AuthService.getActiveUserId === "function"
+          ? await AuthService.getActiveUserId()
+          : null;
       const clientId = client.id || `client-${Date.now()}`;
       const payload = {
         id: clientId,
         tenant_id: tenantId,
+        ...(createdBy ? { created_by: createdBy } : {}),
         name: client.name,
         company_name: client.companyName || null,
         email: client.email || null,

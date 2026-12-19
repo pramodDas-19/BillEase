@@ -35,6 +35,7 @@ function parseInvoiceItemRow(item: any): InvoiceLineItem {
 
   return {
     id: item.id,
+    productId: item.product_id || undefined,
     description: item.description,
     detailedNotes: cleanNotes,
     hsnSacCode,
@@ -67,6 +68,7 @@ function serializeInvoiceItemRow(item: InvoiceLineItem, invoiceId: string, idx: 
   return {
     id: uniqueId,
     invoice_id: invoiceId,
+    ...(item.productId ? { product_id: item.productId } : {}),
     description: item.description,
     detailed_notes: notes || null,
     quantity: item.quantity !== undefined && item.quantity !== null ? item.quantity : null,
@@ -383,6 +385,24 @@ export const InvoiceService = {
         .eq("id", id);
 
       if (!error) {
+        // Decision D5 & D7: Deduct stock on issue (leaving draft), restore on cancellation
+        try {
+          if (status === "cancelled") {
+            await supabase.rpc("reverse_invoice_stock", { p_invoice_id: id });
+            DataCache.invalidate("services");
+          } else if (status !== "draft") {
+            const { error: stockErr } = await supabase.rpc("apply_invoice_stock", { p_invoice_id: id });
+            if (stockErr && stockErr.message?.includes("insufficient stock")) {
+              throw new Error(stockErr.message);
+            }
+            DataCache.invalidate("services");
+          }
+        } catch (stockSyncErr: any) {
+          if (stockSyncErr?.message?.includes("insufficient stock")) {
+            throw stockSyncErr;
+          }
+        }
+
         DataCache.invalidate("invoices");
         DataCache.invalidate(`invoice:${id}`);
       }
@@ -424,10 +444,16 @@ export const InvoiceService = {
         finalNotes = finalNotes ? `[IGST] ${finalNotes}` : "[IGST]";
       }
 
+      const createdBy =
+        typeof AuthService.getActiveUserId === "function"
+          ? await AuthService.getActiveUserId()
+          : null;
+
       // 1. Insert master invoice record
       const invoicePayload = {
         id: invoiceId,
         tenant_id: tenantId,
+        ...(createdBy ? { created_by: createdBy } : {}),
         invoice_number: invoiceNumber,
         quotation_id: invoice.quotationId || null,
         quotation_number: invoice.quotationNumber || null,
@@ -487,6 +513,16 @@ export const InvoiceService = {
         const { error: itemsError } = await supabase.from("invoice_items").insert(itemRows);
         if (itemsError) {
           console.error("Supabase insert invoice_items error:", itemsError);
+        } else if (invoicePayload.status !== "draft") {
+          // Decision D5: Deduct stock atomically when invoice is issued (never on paid)
+          try {
+            const { error: stockErr } = await supabase.rpc("apply_invoice_stock", { p_invoice_id: invoiceId });
+            if (stockErr && !stockErr.message?.includes("does not exist")) {
+              console.warn("[InvoiceService] apply_invoice_stock:", stockErr.message);
+            } else {
+              DataCache.invalidate("services");
+            }
+          } catch {}
         }
       }
 

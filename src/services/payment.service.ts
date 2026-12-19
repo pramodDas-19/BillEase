@@ -247,10 +247,16 @@ export const PaymentService = {
       DataCache.invalidate("payments");
       DataCache.invalidate("invoices");
 
+      const createdBy =
+        typeof AuthService.getActiveUserId === "function"
+          ? await AuthService.getActiveUserId()
+          : null;
+
       // 1. Prepare payment record payload
       const payload = {
         id: paymentId,
         tenant_id: tenantId,
+        ...(createdBy ? { created_by: createdBy } : {}),
         payment_number: paymentNumber,
         invoice_id: payment.invoiceId || null,
         invoice_number: payment.invoiceNumber || null,

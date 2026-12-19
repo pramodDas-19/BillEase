@@ -469,10 +469,16 @@ export const QuotationService = {
         finalNotes = finalNotes ? `${advTag} ${finalNotes}` : advTag;
       }
 
+      const createdBy =
+        typeof AuthService.getActiveUserId === "function"
+          ? await AuthService.getActiveUserId()
+          : null;
+
       // 1. Insert master quotation record
       const quotePayload = {
         id: quoteId,
         tenant_id: tenantId,
+        ...(createdBy ? { created_by: createdBy } : {}),
         quotation_number: quoteNumber,
         client_id: quotation.clientId || null,
         client_name: quotation.clientName,

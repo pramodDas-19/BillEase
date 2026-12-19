@@ -7,3 +7,4 @@ export * from "./recent-invoices-card";
 export * from "./metric-card";
 export * from "./getting-started-checklist";
 export * from "./upi-collection-tracker";
+export * from "./low-stock-widget";

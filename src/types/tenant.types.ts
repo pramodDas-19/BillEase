@@ -32,6 +32,8 @@ export interface BusinessSettings {
   defaultInvoiceTemplate?: string;
   defaultQuotationTemplate?: string;
   defaultDocumentSize?: "a4" | "a5" | "thermal";
+  salesSeeAll?: boolean;
+  strictInventory?: boolean;
   onboarding_welcome_seen_at?: string;
   onboarding_checklist_dismissed_at?: string;
 }
@@ -102,12 +104,41 @@ export interface Tenant {
   updatedAt: string;
 }
 
+export type TenantRole = "owner" | "inventory_staff" | "sales_rep" | "accountant";
+
+export interface TenantMember {
+  id: string;
+  tenantId: string;
+  userId: string;
+  role: TenantRole;
+  displayName: string;
+  email: string;
+  phone?: string;
+  isActive: boolean;
+  invitedBy?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface TenantInvitation {
+  id: string;
+  tenantId: string;
+  displayName?: string;
+  email: string;
+  role: Exclude<TenantRole, "owner">;
+  expiresAt: string;
+  acceptedAt?: string | null;
+  revokedAt?: string | null;
+  invitedBy?: string;
+  createdAt: string;
+}
+
 export interface User {
   id: string;
   tenantId: string; // Every user belongs to an isolated tenant
   email: string;
   name: string;
-  role: "owner" | "admin" | "member" | "super_admin"; // Ready for RBAC
+  role: TenantRole | "admin" | "member" | "super_admin";
   avatarUrl?: string;
   createdAt: string;
 }

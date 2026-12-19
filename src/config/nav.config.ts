@@ -35,6 +35,11 @@ export const DASHBOARD_NAV_CONFIG: NavSection[] = [
         href: "/services",
         iconName: "Package",
       },
+      {
+        title: "Inventory",
+        href: "/inventory",
+        iconName: "Boxes",
+      },
     ],
   },
   {
@@ -64,6 +69,11 @@ export const DASHBOARD_NAV_CONFIG: NavSection[] = [
         title: "Reports",
         href: "/reports",
         iconName: "BarChart3",
+      },
+      {
+        title: "Activity Log",
+        href: "/activity",
+        iconName: "History",
       },
     ],
   },
